@@ -917,7 +917,7 @@ var DiffSystemTableScriptTests = []queries.ScriptTest{
 	},
 	{
 		// https://github.com/dolthub/dolt/issues/12139
-		Name: "dolt_diff_<table> to_commit IN lookup for commits sharing a parent",
+		Name: "dolt_diff_<table> to_commit and from_commit lookups for commits sharing a parent",
 		SetUpScript: []string{
 			"create table t (pk int primary key, v varchar(10));",
 			"insert into t values (1, 'a'), (2, 'b');",
@@ -939,7 +939,10 @@ var DiffSystemTableScriptTests = []queries.ScriptTest{
 					FROM dolt_diff_t
 					WHERE to_commit IN (hashof('feat'), hashof('main~1'))
 					ORDER BY to_c, to_pk;`,
-				Expected: []sql.Row{{"c2", "c1", 2, "b2"}, {"c3", "c1", 1, "a2"}},
+				Expected: []sql.Row{
+					{"c2", "c1", 2, "b2"},
+					{"c3", "c1", 1, "a2"},
+				},
 			},
 			{
 				Query: `SELECT (SELECT message FROM dolt_log WHERE commit_hash = to_commit) AS to_c,
@@ -948,7 +951,12 @@ var DiffSystemTableScriptTests = []queries.ScriptTest{
 					FROM dolt_diff_t
 					WHERE to_commit IN (hashof('main'), hashof('feat'), hashof('main~1'))
 					ORDER BY to_c, from_c, to_pk;`,
-				Expected: []sql.Row{{"c2", "c1", 2, "b2"}, {"c3", "c1", 1, "a2"}, {"merge", "c2", 1, "a2"}, {"merge", "c3", 2, "b2"}},
+				Expected: []sql.Row{
+					{"c2", "c1", 2, "b2"},
+					{"c3", "c1", 1, "a2"},
+					{"merge", "c2", 1, "a2"},
+					{"merge", "c3", 2, "b2"},
+				},
 			},
 			{
 				Query: `SELECT (SELECT message FROM dolt_log WHERE commit_hash = to_commit) AS to_c,
@@ -957,7 +965,10 @@ var DiffSystemTableScriptTests = []queries.ScriptTest{
 					FROM dolt_diff_t
 					WHERE from_commit = hashof('main~2')
 					ORDER BY to_c, to_pk;`,
-				Expected: []sql.Row{{"c2", "c1", 2, "b2"}, {"c3", "c1", 1, "a2"}},
+				Expected: []sql.Row{
+					{"c2", "c1", 2, "b2"},
+					{"c3", "c1", 1, "a2"},
+				},
 			},
 			{
 				Query: `SELECT (SELECT message FROM dolt_log WHERE commit_hash = to_commit) AS to_c,
@@ -966,7 +977,10 @@ var DiffSystemTableScriptTests = []queries.ScriptTest{
 					FROM dolt_diff_t
 					WHERE from_commit = hashof('feat~1')
 					ORDER BY to_c, to_pk;`,
-				Expected: []sql.Row{{"c2", "c1", 2, "b2"}, {"c3", "c1", 1, "a2"}},
+				Expected: []sql.Row{
+					{"c2", "c1", 2, "b2"},
+					{"c3", "c1", 1, "a2"},
+				},
 			},
 			{
 				Query: `SELECT (SELECT message FROM dolt_log WHERE commit_hash = to_commit) AS to_c,
@@ -975,7 +989,12 @@ var DiffSystemTableScriptTests = []queries.ScriptTest{
 					FROM dolt_diff_t
 					WHERE from_commit IN (hashof('main~2'), hashof('feat'), hashof('main~1'))
 					ORDER BY to_c, from_c, to_pk;`,
-				Expected: []sql.Row{{"c2", "c1", 2, "b2"}, {"c3", "c1", 1, "a2"}, {"merge", "c2", 1, "a2"}, {"merge", "c3", 2, "b2"}},
+				Expected: []sql.Row{
+					{"c2", "c1", 2, "b2"},
+					{"c3", "c1", 1, "a2"},
+					{"merge", "c2", 1, "a2"},
+					{"merge", "c3", 2, "b2"},
+				},
 			},
 			{
 				Query: `SELECT to_pk, to_v
@@ -989,7 +1008,14 @@ var DiffSystemTableScriptTests = []queries.ScriptTest{
 						to_pk, to_v, diff_type
 					FROM dolt_diff_t
 					ORDER BY to_c, from_c, to_pk;`,
-				Expected: []sql.Row{{"c1", "checkpoint enginetest database mydb", 1, "a", "added"}, {"c1", "checkpoint enginetest database mydb", 2, "b", "added"}, {"c2", "c1", 2, "b2", "modified"}, {"c3", "c1", 1, "a2", "modified"}, {"merge", "c2", 1, "a2", "modified"}, {"merge", "c3", 2, "b2", "modified"}},
+				Expected: []sql.Row{
+					{"c1", "checkpoint enginetest database mydb", 1, "a", "added"},
+					{"c1", "checkpoint enginetest database mydb", 2, "b", "added"},
+					{"c2", "c1", 2, "b2", "modified"},
+					{"c3", "c1", 1, "a2", "modified"},
+					{"merge", "c2", 1, "a2", "modified"},
+					{"merge", "c3", 2, "b2", "modified"},
+				},
 			},
 			{
 				Query:    "INSERT INTO t VALUES (3, 'c');",
@@ -1003,7 +1029,20 @@ var DiffSystemTableScriptTests = []queries.ScriptTest{
 					FROM dolt_diff_t
 					WHERE to_commit IN ('WORKING', 'WORKING', hashof('feat'), hashof('feat'))
 					ORDER BY to_c, to_pk;`,
-				Expected: []sql.Row{{"WORKING", "merge", 3, "c", "added"}, {"c2", "c1", 2, "b2", "modified"}},
+				Expected: []sql.Row{
+					{"WORKING", "merge", 3, "c", "added"},
+					{"c2", "c1", 2, "b2", "modified"},
+				},
+			},
+			{
+				Query: `SELECT to_commit,
+						(SELECT message FROM dolt_log WHERE commit_hash = from_commit) AS from_c,
+						to_pk, to_v, diff_type
+					FROM dolt_diff_t
+					WHERE from_commit = hashof('main');`,
+				Expected: []sql.Row{
+					{"WORKING", "merge", 3, "c", "added"},
+				},
 			},
 		},
 	},
@@ -7186,7 +7225,7 @@ left join dolt_commit_diff_xy cd
 		},
 	},
 	{
-		name: "from_commit at multiple heights, choose highest",
+		name: "from_commit with children at multiple heights",
 		setup: []string{
 			"create table x (x int primary key)",
 			"call dolt_add('.');",
