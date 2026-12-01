@@ -66,14 +66,16 @@ jobs:
         run: |
           set -euo pipefail
           cd out
-          sha256sum dolt-* install.sh > checksums.txt
+          sha256sum dolt-*.tar.gz dolt-*.zip dolt-*.7z install.sh > checksums.txt
           cat checksums.txt
 
       - name: Attest the published bytes
         uses: actions/attest-build-provenance@v2
         with:
           subject-path: |
-            out/dolt-*
+            out/dolt-*.tar.gz
+            out/dolt-*.zip
+            out/dolt-*.7z
             out/install.sh
 
       - name: Publish the release
@@ -81,7 +83,9 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
-          gh release create "$tag" out/dolt-* out/install.sh out/checksums.txt \
+          gh release create "$tag" \
+            out/dolt-*.tar.gz out/dolt-*.zip out/dolt-*.7z \
+            out/install.sh out/checksums.txt \
             --repo "${{ github.repository }}" \
             --title "$tag" \
             --prerelease \
